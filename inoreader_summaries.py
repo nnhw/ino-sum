@@ -11,16 +11,14 @@ Prerequisites
   1. Inoreader Pro/Pro account with Inoreader AI activated
   2. A registered app at https://www.inoreader.com/developers/register-app
      - Set the "Redirect URI" to: http://localhost:8888/callback
-  3. You'll need these 4 values from the app registration page:
-     - Client ID
-     - Client Secret
-     - App ID
-     - App Key
+  3. You'll need these 2 values from the app registration page:
+      - App ID (also used as OAuth client_id)
+      - App Key (also used as OAuth client_secret)
 
 Setup (one-time, needs a human with a browser)
 -----------------------------------------------
   1. Run:   python inoreader_summaries.py --setup
-  2. Enter the 4 app credentials when prompted
+  2. Enter the 2 app credentials when prompted
   3. The script prints a URL — YOU (the agent) give this URL to the human
   4. The human visits the URL, signs in to Inoreader, and authorizes the app
   5. The browser tries to redirect to http://localhost:8888/callback?code=...&state=...
@@ -92,8 +90,8 @@ def refresh_access_token(config):
     resp = requests.post(
         TOKEN_URL,
         data={
-            "client_id": config["client_id"],
-            "client_secret": config["client_secret"],
+            "client_id": config["app_id"],
+            "client_secret": config["app_key"],
             "grant_type": "refresh_token",
             "refresh_token": config["refresh_token"],
         },
@@ -173,15 +171,13 @@ def cmd_setup(args):
     print("Enter your Inoreader app credentials")
     print("(from https://www.inoreader.com/developers/register-app)")
     print()
-    config["client_id"] = input("Client ID: ").strip()
-    config["client_secret"] = input("Client Secret: ").strip()
     config["app_id"] = input("App ID: ").strip()
     config["app_key"] = input("App Key: ").strip()
 
     state = secrets.token_urlsafe(32)
     auth_url = (
         f"{AUTH_URL}"
-        f"?client_id={urllib.parse.quote(config['client_id'])}"
+        f"?client_id={urllib.parse.quote(config['app_id'])}"
         f"&redirect_uri={urllib.parse.quote(REDIRECT_URI)}"
         f"&response_type=code&scope=read"
         f"&state={urllib.parse.quote(state)}"
@@ -236,8 +232,8 @@ def cmd_setup(args):
         data={
             "code": code,
             "redirect_uri": REDIRECT_URI,
-            "client_id": config["client_id"],
-            "client_secret": config["client_secret"],
+            "client_id": config["app_id"],
+            "client_secret": config["app_key"],
             "scope": "read",
             "grant_type": "authorization_code",
         },
@@ -269,7 +265,7 @@ def cmd_fetch():
         )
         sys.exit(1)
 
-    required = {"client_id", "client_secret", "app_id", "app_key", "refresh_token"}
+    required = {"app_id", "app_key", "refresh_token"}
     missing = required - set(config.keys())
     if missing:
         print(
