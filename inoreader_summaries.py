@@ -112,7 +112,7 @@ def refresh_access_token(config):
 def fetch_articles(config):
     stream_id_encoded = urllib.parse.quote(FOLDER_STREAM_ID, safe="")
     url = f"{API_BASE}/stream/contents/{stream_id_encoded}"
-    params = {"n": 20, "summaries": "true"}
+    params = {"n": 20, "summaries": "1"}
     headers = {}
     headers.update(_auth_header(config))
     headers.update(_app_headers(config))
@@ -137,7 +137,7 @@ def strip_html(text):
     return re.sub(r"<[^>]+>", "", text).strip()
 
 
-def print_summaries(data):
+def print_summaries(data, debug=False):
     items = data.get("items", [])
     if not items:
         print("No articles found in the Autonomous Vehicles folder.")
@@ -145,6 +145,15 @@ def print_summaries(data):
 
     for item in items:
         title = item.get("title", "No title")
+
+        if debug:
+            print(f"Title: {title}")
+            import json as _json
+            print(f"Keys: {list(item.keys())}")
+            print(f"Raw summaries field: {_json.dumps(item.get('summaries', 'KEY_NOT_PRESENT'), indent=2)}")
+            print("---")
+            continue
+
         canonical = item.get("canonical", [])
         url = canonical[0].get("href", "") if canonical else ""
         summaries = item.get("summaries", [])
@@ -255,7 +264,7 @@ def cmd_setup(args):
     print("Setup complete! Run the script without arguments to fetch summaries.")
 
 
-def cmd_fetch():
+def cmd_fetch(debug=False):
     config = load_config()
     if not config:
         print(
@@ -276,12 +285,11 @@ def cmd_fetch():
         sys.exit(1)
 
     try:
-        # Bootstrap access_token if missing
         if "access_token" not in config:
             refresh_access_token(config)
 
         data = fetch_articles(config)
-        print_summaries(data)
+        print_summaries(data, debug=debug)
     except RuntimeError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
@@ -306,12 +314,17 @@ def main():
             "with a browser to authorize the app)"
         ),
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Dump raw API response fields for troubleshooting",
+    )
     args = parser.parse_args()
 
     if args.setup:
         cmd_setup(args)
     else:
-        cmd_fetch()
+        cmd_fetch(debug=args.debug)
 
 
 if __name__ == "__main__":
